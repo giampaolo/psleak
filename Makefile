@@ -102,17 +102,21 @@ coverage:  ## Run test coverage.
 # Linters
 # ===================================================================
 
+# Return a shell pipeline that outputs one file per line. Uses
+# $(FILES) if set, else "git ls-files" with given pattern(s).
+_ls = $(if $(FILES), printf '%s\n' $(FILES), git ls-files $(1)) | sed 's/.*/"&"/'
+
 ruff:  ## Run ruff linter.
-	@git ls-files '*.py' | xargs $(PYTHON) -m ruff check --output-format=concise
+	@$(call _ls,'*.py') | xargs $(PYTHON) -m ruff check --output-format=concise
 
 black:  ## Run black formatter.
-	@git ls-files '*.py' | xargs $(PYTHON) -m black --check --safe
+	@$(call _ls,'*.py') | xargs $(PYTHON) -m black --check --safe
 
 lint-c:  ## Run C linter.
-	@git ls-files '*.c' '*.h' | xargs -P0 -I{} clang-format --dry-run --Werror {}
+	@$(call _ls,'*.c' '*.h') | xargs -P0 -I{} clang-format --dry-run --Werror {}
 
 lint-toml:  ## Run linter for pyproject.toml.
-	@git ls-files '*.toml' | xargs toml-sort --check
+	@$(call _ls,'*.toml') | xargs toml-sort --check
 
 lint-all:  ## Run all linters
 	$(MAKE) black
@@ -126,19 +130,19 @@ lint-all:  ## Run all linters
 # ===================================================================
 
 fix-black:
-	@git ls-files '*.py' | xargs $(PYTHON) -m black
+	@$(call _ls,'*.py') | xargs $(PYTHON) -m black
 
 fix-ruff:
-	@git ls-files '*.py' | xargs $(PYTHON) -m ruff check --fix --output-format=concise $(ARGS)
+	@$(call _ls,'*.py') | xargs $(PYTHON) -m ruff check --fix --output-format=concise $(ARGS)
 
 fix-c:
-	@git ls-files '*.c' '*.h' | xargs -P0 -I{} clang-format -i {}  # parallel exec
+	@$(call _ls,'*.c' '*.h') | xargs -P0 -I{} clang-format -i {}  # parallel exec
 
 fix-toml:  ## Fix pyproject.toml
-	@git ls-files '*.toml' | xargs toml-sort
+	@$(call _ls,'*.toml') | xargs toml-sort
 
 lint-rst:  ## Run linter for .rst files.
-	@git ls-files '*.rst' | xargs rstcheck
+	@$(call _ls,'*.rst') | xargs rstcheck
 
 fix-all:  ## Run all code fixers.
 	$(MAKE) fix-ruff
