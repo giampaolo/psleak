@@ -1,23 +1,41 @@
 # Shortcuts for various tasks (UNIX only).
-# To use a specific Python version run: "make install PYTHON=python3.3"
+# Everything runs from .venv, so run `make venv` first (requires uv).
+# To use a specific Python version: `make venv PYTHON=python3.13`.
 # You can set the variables below from the command line.
 
 # Configurable
-PYTHON = python3
+VENV ?= $(CURDIR)/.venv
+PYTHON = $(if $(filter $(OS),Windows_NT),python,python3)
 ARGS =
 
-PIP_INSTALL_ARGS = --trusted-host files.pythonhosted.org --trusted-host pypi.org --upgrade
+GROUP = dev
 PYTHON_ENV_VARS = PYTHONWARNINGS=always PYTHONUNBUFFERED=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONMALLOC=malloc
+
+# put the venv first in PATH
+ifeq ($(OS),Windows_NT)
+export PATH := $(VENV)/Scripts;$(PATH)
+else
+export PATH := $(VENV)/bin:$(PATH)
+endif
+
+# Require .venv, else we'd silently use the system python3. (.DEFAULT is
+# what bash completion runs.)
+ifeq ($(shell test -d "$(VENV)" && echo 1),)
+ifneq ($(filter-out .DEFAULT venv clean help,$(MAKECMDGOALS)),)
+$(error $(VENV) is missing, run `make venv` first)
+endif
+endif
 
 # if make is invoked with no arg, default to `make help`
 .DEFAULT_GOAL := help
+.PHONY: build test venv
 
 # ===================================================================
 # Install
 # ===================================================================
 
 clean:  ## Remove all build files.
-	@rm -rfv `find . \
+	@rm -rfv `find . -name .venv -prune -o \( \
 		-type d -name __pycache__ \
 		-o -type f -name \*.bak \
 		-o -type f -name \*.orig \
@@ -27,7 +45,8 @@ clean:  ## Remove all build files.
 		-o -type f -name \*.rej \
 		-o -type f -name \*.so \
 		-o -type f -name \*.~ \
-		-o -type f -name \*\$testfn`
+		-o -type f -name \*\$testfn \
+		\) -print`
 	@rm -rfv \
 		*.core \
 		*.egg-info \
@@ -43,23 +62,13 @@ clean:  ## Remove all build files.
 		pytest-cache-files* \
 		wheelhouse
 
-.PHONY: build
+venv:  ## Create .venv if missing, install all deps (or GROUP=build|lint|test).
+	test -d "$(VENV)" || uv venv --python $(PYTHON) --no-managed-python "$(VENV)"
+	$(PYTHON_ENV_VARS) uv pip install --python "$(VENV)" --upgrade --group $(GROUP) --editable .
+
 build:  ## Build the test extension
 	$(PYTHON_ENV_VARS) $(PYTHON) tests/build_ext.py build_ext --inplace
 	$(PYTHON_ENV_VARS) $(PYTHON) -c "import test_ext"  # make sure it actually worked
-
-install:  ## Install this package as current user in edit mode.
-	# If not in a virtualenv, add --user to the install command.
-	$(PYTHON_ENV_VARS) $(PYTHON) -m pip install -e . $(SETUP_INSTALL_ARGS) `$(PYTHON) -c \
-		"import sys; print('' if hasattr(sys, 'real_prefix') or hasattr(sys, 'base_prefix') and sys.base_prefix != sys.prefix else '--user')"`
-
-install-pydeps:  ## Install python deps
-	$(PYTHON) -m pip install --upgrade setuptools pip
-	$(PYTHON_ENV_VARS) $(PYTHON) -m pip install .[test]
-
-install-pydeps-dev:  ## Install python deps for local development.
-	$(PYTHON) -m pip install --upgrade setuptools pip
-	$(PYTHON_ENV_VARS) $(PYTHON) -m pip install .[dev,test]
 
 # ===================================================================
 # Tests
@@ -84,7 +93,6 @@ test-algo:
 	$(PYTHON_ENV_VARS) $(PYTHON) -m pytest -k test_algo.py $(ARGS)
 
 ci-test:
-	$(MAKE) install-pydeps
 	$(MAKE) build
 	# Run parallel on purpose: to surface problems we may not have in serial
 	# execution.
@@ -173,7 +181,7 @@ pre-release:  ## Upload a new release.
 	$(MAKE) clean
 	$(MAKE) sdist
 	$(MAKE) check-sdist
-	$(MAKE) install
+	$(MAKE) venv
 	$(PYTHON) -c "import psleak"
 	@$(PYTHON) -c \
 		"import requests, sys, importlib.metadata; \

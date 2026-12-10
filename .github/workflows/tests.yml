@@ -27,8 +27,11 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: Install deps
+      - name: Run tests
+        shell: bash
         run: |
+          pip install uv
+          make venv GROUP=test
           make ci-test
 
   # FreeBSD tests
@@ -45,9 +48,12 @@ jobs:
           usesh: true
           run: |
             # no gcc: base cc is clang, and that's what python uses
-            pkg install -y python3
-            python3 -m ensurepip --default-pip
-            make ci-test
+            pkg install -y python3 gmake
+            # no uv binaries on BSD
+            python3 -m venv .venv
+            .venv/bin/python -m pip install --upgrade pip
+            .venv/bin/python -m pip install --group test --editable .
+            gmake ci-test
 
   # NetBSD tests
   netbsd:
@@ -69,9 +75,11 @@ jobs:
             echo "$PKG_PATH" > /usr/pkg/etc/pkgin/repositories.conf
             /usr/pkg/bin/pkgin update
             # no gcc12: base gcc compiles the test extension just fine
-            /usr/pkg/bin/pkgin -y install 'python311-*'
-            /usr/pkg/bin/python3.11 -m ensurepip --default-pip
-            make ci-test PYTHON=/usr/pkg/bin/python3.11
+            /usr/pkg/bin/pkgin -y install 'python311-*' gmake
+            /usr/pkg/bin/python3.11 -m venv .venv
+            .venv/bin/python -m pip install --upgrade pip
+            .venv/bin/python -m pip install --group test --editable .
+            /usr/pkg/bin/gmake ci-test
 
   # Linters
   linters:
@@ -85,7 +93,8 @@ jobs:
           python-version: 3.x
       - name: Linters
         run: |
-          make install-pydeps-dev
+          pip install uv
+          make venv GROUP=lint
           make lint-all
 
   # Check source distribution
@@ -100,7 +109,7 @@ jobs:
           python-version: 3.x
       - name: Check source distribution
         run: |
-          python -m pip install --upgrade setuptools pip
-          python -m pip install .[linters]
+          pip install uv
+          make venv
           make sdist
           make check-sdist

@@ -268,7 +268,8 @@ Run psleak own tests
 
     git clone git@github.com:giampaolo/psleak.git
     cd psleak
-    make install-pydeps build test
+    make venv
+    make build test
 
 References
 ==========
