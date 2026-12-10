@@ -193,7 +193,7 @@ pre-release:  ## Upload a new release.
 
 release:  ## Upload a new release.
 	$(MAKE) pre-release
-	$(PYTHON) -m twine upload dist/*.tar.gz
+	$(PYTHON) -m twine upload $(if $(PYPIRC),--config-file "$(PYPIRC)") dist/*.tar.gz
 	$(MAKE) git-tag-release
 
 # ===================================================================
