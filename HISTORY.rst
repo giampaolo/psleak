@@ -1,16 +1,13 @@
-0.1.7 (IN DEVELOPMENT)
-======================
+0.1.7
+=====
 
-XXXX-XX-XX
+2026-12-10
 
 **Leak detection**
 
 - b315c85, 223c0de: all memory metrics are now judged by the same fade rule,
   each with its own noise floor instead of a single global one: 16 bytes for
   ``heap``, 1024 for ``uss``/``rss``/``vms``, 4096 for ``mmap``.
-- d54fc79: page metrics are now judged on how much memory they retained since
-  the first run, instead of on the growth of each single run. Memory reclaimed
-  by the trim callback is cycling, not leaking, and no longer fails.
 - d54fc79: the two negligible runs needed to pass no longer have to be
   consecutive: periodic noise never produced two in a row.
 - 5bd192c: the ``times`` escalation is now capped at 400, so leaky functions
