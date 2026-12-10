@@ -35,6 +35,7 @@ test = [
 ]
 lint = [
     "black",
+    "clang-format==23.1.5",
     "rstcheck",
     "ruff",
     "toml-sort",
