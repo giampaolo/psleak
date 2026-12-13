@@ -28,31 +28,17 @@ endif
 
 # if make is invoked with no arg, default to `make help`
 .DEFAULT_GOAL := help
-.PHONY: build test venv
+.PHONY: build clean test venv
 
 # ===================================================================
 # Install
 # ===================================================================
 
-clean:  ## Remove all build files.
-	@rm -rfv `find . -name .venv -prune -o \( \
-		-type d -name __pycache__ \
-		-o -type f -name \*.bak \
-		-o -type f -name \*.orig \
-		-o -type f -name \*.pyc \
-		-o -type f -name \*.pyd \
-		-o -type f -name \*.pyo \
-		-o -type f -name \*.rej \
-		-o -type f -name \*.so \
-		-o -type f -name \*.~ \
-		-o -type f -name \*\$testfn \
-		\) -print`
-	@rm -rfv \
-		*.core \
+clean:  ## Remove build and temp files.
+	@# generic
+	@rm -rfv -- \
 		*.egg-info \
-		*\@psleak-* \
 		.coverage \
-		.failed-tests.txt \
 		.pytest_cache \
 		.ruff_cache/ \
 		build/ \
@@ -61,6 +47,19 @@ clean:  ## Remove all build files.
 		htmlcov/ \
 		pytest-cache-files* \
 		wheelhouse
+	@find . -path './.*' -prune -o \( \
+		-type d -name __pycache__ \
+		-o -type f \( \
+			-name '*.bak' \
+			-o -name '*.orig' \
+			-o -name '*.pyd' \
+			-o -name '*.rej' \
+			-o -name '*.so' \
+			-o -name '*~' \
+		\) \
+	\) -prune -exec rm -rfv -- {} +
+	@# psleak specific
+	@rm -rfv -- *.core
 
 venv:  ## Create .venv if missing, install all deps (or GROUP=build|lint|test).
 	test -d "$(VENV)" || uv venv --python $(PYTHON) --no-managed-python "$(VENV)"
